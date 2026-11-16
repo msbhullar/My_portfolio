@@ -151,6 +151,10 @@
   .academic-card .aname{ font-family:'Space Grotesk', sans-serif; font-weight:600; font-size:15.5px; }
   .academic-card .ameta{ font-family:'JetBrains Mono', monospace; font-size:11.5px; color:var(--accent); margin-top:4px; }
   .academic-card p{ font-size:13.5px; color:var(--ink-soft); margin-top:10px; }
+  .academic-card.wide{ grid-column:1 / -1; }
+  .academic-card.wide ul{ margin-top:12px; padding-left:20px; display:flex; flex-direction:column; gap:8px; }
+  .academic-card.wide li{ font-size:13.5px; color:var(--ink-soft); }
+  .academic-card.wide li::marker{ color:var(--accent); }
 
   /* SKILLS */
   .skills-grid{ display:grid; grid-template-columns:repeat(2, 1fr); gap:28px 40px; }
@@ -482,6 +486,17 @@
       </div>
     </div>
     <div class="academic-grid">
+      <div class="academic-card wide">
+        <div class="aname">Graph Data Processing Pipeline</div>
+        <div class="ameta">CSE 511 · Docker · Neo4j · GDS · Kubernetes · Kafka · Python</div>
+        <ul>
+          <li>Built a fully automated Docker image for Neo4j 2025.08 on Ubuntu 22.04. The image installs OpenJDK 21 and the Graph Data Science 2.21.0 plugin, and sets the Neo4j configuration (network listeners, procedure allowlist) and the initial password during the build. The container starts with no manual repair and accepts authenticated Bolt and HTTP connections.</li>
+          <li>Designed a graph schema for NYC yellow taxi data (March 2022 Parquet) and loaded it with Python and Cypher. It uses Location nodes and directed TRIP relationships with distance, fare, and pickup/dropoff timestamps, producing 42 nodes and 1,530 relationships for Bronx trips.</li>
+          <li>Implemented PageRank (damping factor 0.85) and Breadth First Search using Neo4j GDS graph projections, with a Python interface. PageRank ran weighted by trip distance or fare and returned the highest and lowest ranked locations. BFS returned hop-ordered paths between any two locations.</li>
+          <li>Deployed a streaming stack on a local Minikube Kubernetes cluster. Completed the ZooKeeper and Kafka Deployment and Service YAML, including the broker, listener and replication settings, and installed Neo4j with Helm using custom values (GDS enabled, authentication configured).</li>
+          <li>Built an end-to-end ingestion pipeline: a Python producer publishes taxi trip events to Kafka, and a Kafka Connect sink writes them from the <code>nyc_taxicab_data</code> topic into Neo4j. Verified the pipeline with automated tests covering infrastructure readiness, Kafka connectivity, and matching trips in the graph.</li>
+        </ul>
+      </div>
       <div class="academic-card">
         <div class="aname">Statistical ML Portfolio</div>
         <div class="ameta">CSE 575 · IEEE two-column report</div>
@@ -554,6 +569,8 @@
         <span class="skill-chip">Synopsys VDK</span><span class="skill-chip">Valgrind</span><span class="skill-chip">Coverity</span><span class="skill-chip">GDB</span>
 <span class="skill-chip">MCP (Model Context Protocol)</span>        <span class="skill-chip">Claude Code</span>
         <span class="skill-chip">HPC / SLURM (ASU Sol)</span><span class="skill-chip">GPU Computing (A100)</span>
+        <span class="skill-chip">Minikube</span><span class="skill-chip">Helm</span>
+        <span class="skill-chip">Apache Kafka</span><span class="skill-chip">Kafka Connect</span><span class="skill-chip">ZooKeeper</span>
       </div>
     </div>
     <div class="skill-group">
@@ -562,6 +579,7 @@
         <span class="skill-chip">PostgreSQL</span><span class="skill-chip">pgvector</span><span class="skill-chip">Redis</span>
         <span class="skill-chip">MongoDB</span><span class="skill-chip">Neo4j</span>
         <span class="skill-chip">Cypher</span><span class="skill-chip">Neo4j Graph Data Science</span>
+        <span class="skill-chip">Graph Data Modeling</span><span class="skill-chip">Apache Parquet</span>
       </div>
     </div>
     <div class="skill-group">
@@ -579,8 +597,9 @@
         <span class="skill-chip">Data Structures & Algorithms</span><span class="skill-chip">OOP</span>
         <span class="skill-chip">Multithreading</span><span class="skill-chip">Agile/Scrum</span>
         <span class="skill-chip">CI/CD</span><span class="skill-chip">Debugging & Profiling</span>
-        <span class="skill-chip">Graph Algorithms (PageRank, Louvain)</span><span class="skill-chip">Leakage-Safe ML Evaluation</span>
+        <span class="skill-chip">Graph Algorithms (PageRank, BFS, Louvain)</span><span class="skill-chip">Leakage-Safe ML Evaluation</span>
         <span class="skill-chip">Time-Based Validation</span>
+        <span class="skill-chip">Streaming Data Pipelines</span><span class="skill-chip">Containerized Deployments</span>
       </div>
     </div>
     <div class="skill-group">
