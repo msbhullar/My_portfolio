@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evaluating AI Agents — Research notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="research.css">
+</head>
+<body>
+
+<header>
+  <nav class="wrap">
+    <a class="brand" href="../">Maninderjit Singh Bhullar</a>
+    <div class="navlinks">
+      <a href="../">Home</a>
+      <a href="../#work">Projects</a>
+      <a class="current" href="./">Research</a>
+      <a href="../#contact">Contact</a>
+    </div>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="page-head">
+    <a class="crumb" href="./">← All research notes</a>
+    <div class="eyebrow">Info bank · LLM evaluation</div>
+    <h1>Evaluating AI Agents</h1>
+    <p class="lede">Core concepts, methods and practical lessons on measuring whether an LLM agent works, finding where it fails, and improving it. Built from the DeepLearning.AI and Arize AI course plus current industry practice.</p>
+    <div class="actions">
+      <a class="btn primary" href="evaluating-ai-agents.pdf" download>Download PDF info bank</a>
+      <a class="btn" href="https://www.deeplearning.ai/courses/evaluating-ai-agents" target="_blank" rel="noopener">Course page ↗</a>
+    </div>
+  </div>
+
+  <article class="article">
+
+    <h2>1. The big idea</h2>
+    <p>Grade what the agent <b>actually did</b>, meaning the final state it left behind and the steps it took, not just what it said. Use code checks, LLM judges and human review together, and keep checking that your tests are still valid.</p>
+    <p><b>Why agents need different testing:</b> outputs and steps vary every run, there are many acceptable answers, and behavior also breaks when the model, prompt or tools change. So you need rubrics, repeated trials and continuous testing, not one pass/fail assertion before release.</p>
+
+    <h2>2. Agent anatomy and traces</h2>
+    <ul>
+      <li><b>Router:</b> picks the next tool or skill.</li>
+      <li><b>Skills:</b> the units of work (tools, APIs, retrieval, sub-agents).</li>
+      <li><b>Memory:</b> state kept across steps and turns.</li>
+    </ul>
+    <p>Test each part separately, then the whole run.</p>
+    <p>A <b>trace</b> records one request as a series of <b>spans</b> (LLM calls, tool calls, retrievals) with inputs, outputs, tokens and latency. Use an open tracing standard (OpenTelemetry) so you can switch tools later. Bad traces become your best new test cases.</p>
+
+    <h2>3. Evaluator types</h2>
+    <table>
+      <tr><th>Type</th><th>Best for</th><th>Weakness</th></tr>
+      <tr><td>Code checks</td><td>Tool choice, argument format, final state, step counts, cost</td><td>Brittle on open-ended answers</td></tr>
+      <tr><td>LLM judge</td><td>Relevance, helpfulness, tone, groundedness</td><td>Biased, needs calibration</td></tr>
+      <tr><td>Human review</td><td>Gold labels, checking the judge</td><td>Slow and costly</td></tr>
+    </table>
+    <p>Use code wherever possible, an LLM judge only for what code can't judge, and humans to check the judge.</p>
+
+    <h2>4. What to measure</h2>
+    <ul>
+      <li><b>Router:</b> right tool (or none)? Correct, well-formed, grounded arguments?</li>
+      <li><b>Skills:</b> relevant retrieval, grounded answers, correct use of tool output.</li>
+      <li><b>Trajectory:</b> does the sequence make sense? Allow valid alternative paths, and use exact matching only for strict flows.</li>
+      <li><b>Convergence score:</b> run similar questions repeatedly and compare each run's steps to the shortest run. 1.0 means always the shortest path, and a low score means loops and waste. It is a relative measure, so pair it with task success.</li>
+      <li><b>Cost, latency and redundant calls.</b></li>
+      <li><b>End to end:</b> task success (check real outcomes, like the refund in the database), policy adherence, and understanding the user's intent.</li>
+      <li><b>Reliability:</b> "succeeds at least once" shows capability, while "succeeds every time" shows consistency. Products need the second, so run each task several times.</li>
+    </ul>
+
+    <h2>5. Test sets and experiments</h2>
+    <ul>
+      <li>Start with 20 to 50 realistic cases from real failures.</li>
+      <li>Label the expected tool, key arguments, final state and sometimes the path.</li>
+      <li><b>Balance them:</b> include cases where the agent should act and where it shouldn't. One-sided tests make one-sided agents.</li>
+      <li>Add paraphrase groups (for convergence) and keep a held-out set.</li>
+      <li><b>Capability tests</b> are hard and have room to improve. <b>Regression tests</b> protect what works and stay near 100%. Move tasks from the first to the second once mastered.</li>
+      <li><b>Experiments:</b> change one thing at a time (prompt, model, tools, logic), rerun the same dataset with multiple trials, and compare component scores, success, consistency, cost and latency.</li>
+      <li><b>Read failing transcripts.</b> Often the agent was right and the grader was too rigid.</li>
+    </ul>
+
+    <h2>6. LLM-as-a-judge done properly</h2>
+    <h3>Biases and fixes</h3>
+    <ul>
+      <li><b>Position bias:</b> favors the first or second answer. Swap the order and average.</li>
+      <li><b>Length bias:</b> favors longer answers. Reward concision and tell it to ignore length.</li>
+      <li><b>Self-preference:</b> favors its own model family. Use a different family or a panel of judges.</li>
+    </ul>
+    <h3>Design</h3>
+    <p>Use simple labels (correct/incorrect) over 1-to-10 scores, have it explain before it labels, keep criteria narrow, and add example judgments. Use a reference answer when you have one. Without one, as in production, judge against criteria only. Pointwise scoring suits monitoring, and pairwise comparison suits A/B tests.</p>
+    <h3>Calibration loop</h3>
+    <p>Hand-label 50 to 200 examples, measure agreement with the judge (accuracy, kappa), fix the prompt where it disagrees, check on a held-out set, and re-check when the judge model or prompt changes. Your own criteria shift as you grade, so this is ongoing.</p>
+    <h3>Newer ideas</h3>
+    <ul>
+      <li><b>Agent-as-a-judge:</b> a judge with tools to open files, run code and inspect the whole trajectory. It matches human experts far better than a plain judge on coding tasks, at a fraction of the cost.</li>
+      <li><b>Rubric-based grading:</b> split quality into small checkable criteria with hard gates for critical failures.</li>
+    </ul>
+
+    <h2>7. By agent type</h2>
+    <ul>
+      <li><b>Coding:</b> run tests on the result, and watch for cheating (reading git history, editing tests).</li>
+      <li><b>Conversational:</b> check the end state, turn limits, tone and policy with a simulated user.</li>
+      <li><b>Research:</b> claims grounded in sources, coverage, citation accuracy.</li>
+      <li><b>Computer-use:</b> sandbox it and verify the resulting app or system state.</li>
+      <li><b>Multi-agent:</b> score each sub-agent (handoffs, delegated success), then coordination (good task split, no conflicts, coordination cost). This area is still immature.</li>
+    </ul>
+
+    <h2>8. Simulation and safety</h2>
+    <p>Use an LLM to play the user with a persona and goal for multi-turn tests, and validate the simulator too, because a bad simulator looks like a bad agent. Test prompt injection (including via tool outputs and documents), data leaks, unauthorized actions, harmful content and over-refusal.</p>
+
+    <h2>9. Production monitoring</h2>
+    <p>Run reference-free evaluators (groundedness, task adherence, tool success, safety) on sampled live traces, track scores over time, and alert on drops. <b>The flywheel:</b> production failures become new test cases, which feed the next experiments.</p>
+
+    <h2>10. Benchmark lessons</h2>
+    <ul>
+      <li><b>Contamination:</b> test tasks leak into training data and inflate scores.</li>
+      <li><b>Saturation:</b> top scores hit the human baseline, so the test stops separating models.</li>
+      <li><b>Broken tests:</b> graders reject valid answers or accept empty ones. Benchmarks need maintenance.</li>
+      <li><b>Harness sensitivity:</b> time limits, step budgets and scaffolds change scores a lot.</li>
+      <li><b>Cost matters:</b> a small gain at many times the cost is often worse.</li>
+    </ul>
+    <p>Build a small test set for your own use case, and treat leaderboards as rough signals.</p>
+
+    <h2>11. Arize Phoenix: the course tool</h2>
+    <p><b>What it is:</b> an observability and eval tool that shows every step your agent takes, scores those steps, and compares versions side by side.</p>
+    <h3>Features</h3>
+    <ul>
+      <li><b>Tracing</b> on OpenTelemetry (via OpenInference), with auto-instrumentors for common frameworks. Spans have kinds (LLM, chain, agent, tool, retriever, guardrail, evaluator and more) so traces are easy to filter and score.</li>
+      <li><b>Evals:</b> built-in tool-selection and tool-invocation evaluators, plus common judge checks (relevance, hallucination, correctness) and custom code or LLM-judge evaluators.</li>
+      <li><b>Datasets:</b> save failing traces straight into test sets.</li>
+      <li><b>Experiments:</b> run a dataset through a specific agent version and compare scores.</li>
+      <li><b>Prompt playground</b> for testing prompt changes.</li>
+    </ul>
+    <p><b>You build yourself:</b> convergence (your own code over grouped runs) and trajectory checks (a code check or LLM judge on the tool sequence). The paid Arize AX product has a built-in trajectory eval.</p>
+    <p><b>Typical workflow:</b> trace the agent, inspect failures, save them as dataset examples, run router and skill evals, run an experiment per change, calibrate your judge, then run the same evals on live traces.</p>
+    <p><b>Cost and license:</b> free to self-host with no feature limits, and a free hosted version exists. It is source-available (not standard open source), so you can't resell it as a managed service. Arize AX is the paid version for production and teams.</p>
+    <p><b>Other tools:</b> Langfuse (similar, more permissive license), LangSmith (best on LangChain/LangGraph), Braintrust (strong eval-in-CI, paid), and DeepEval, Promptfoo and Inspect AI (code-first tests, strong on red-teaming and research-grade evals). Because tracing is standardized, you can switch tools without redoing instrumentation. Hosted eval products can disappear, so keep your data and graders in code you own.</p>
+
+    <h2>12. Common pitfalls</h2>
+    <ol>
+      <li>Grading only the final message.</li>
+      <li>Forcing one exact path.</li>
+      <li>Trusting single runs.</li>
+      <li>An uncalibrated judge.</li>
+      <li>One-sided test sets.</li>
+      <li>Leaky sandboxes where trials share state.</li>
+      <li>Tuning on the examples you report on.</li>
+      <li>Ignoring cost and latency.</li>
+      <li>No production feedback loop.</li>
+      <li>Vendor lock-in.</li>
+    </ol>
+
+    <h2>13. A workflow for any new agent</h2>
+    <ol>
+      <li><b>Define success,</b> and what code can verify versus what needs judgment.</li>
+      <li><b>Instrument</b> with tracing from day one.</li>
+      <li><b>Decompose</b> into router, skills and memory, with an evaluator for each.</li>
+      <li><b>Seed a dataset</b> of 20 to 50 balanced, labeled cases.</li>
+      <li><b>Write code evaluators first,</b> then add LLM judges and calibrate them.</li>
+      <li><b>Run experiments,</b> changing one variable at a time, and read the failures.</li>
+      <li><b>Gate changes</b> with regression tests.</li>
+      <li><b>Add simulation and safety tests.</b></li>
+      <li><b>Monitor in production</b> and loop failures back into the dataset.</li>
+    </ol>
+
+    <h2>14. Cheat sheet</h2>
+    <ol>
+      <li>Trace everything.</li>
+      <li>Grade outcomes first, then the path.</li>
+      <li>Code checks before judges, and calibrate every judge against humans.</li>
+      <li>Run multiple trials and report consistency.</li>
+      <li>Balance and hold out your tests, and read your failures.</li>
+      <li>Change one variable at a time.</li>
+      <li>Monitor live and feed failures back in.</li>
+    </ol>
+
+  </article>
+</main>
+
+<footer>© 2026 Maninderjit Singh Bhullar</footer>
+
+</body>
+</html>
