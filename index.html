@@ -258,8 +258,8 @@
       <div class="label">Shipped projects across ML, systems & full-stack</div>
     </div>
     <div class="stat">
-      <div class="num">94%</div>
-      <div class="label">Mismatch detection accuracy, TraceLens</div>
+      <div class="num">86→0%</div>
+      <div class="label">Confidently wrong root causes after verification, TraceLens</div>
     </div>
   </div>
 </div>
@@ -384,18 +384,20 @@
       <span class="pname">TraceLens — AI-Assisted RTL vs. Model Trace Debugger</span>
       <a class="plink" href="https://github.com/msbhullar/TraceLens-AI-Assisted-RTL-vs.-Model-Trace-Debugger" target="_blank" rel="noopener">GitHub ↗</a>
     </div>
-    <div class="pmeta">Python · FastAPI · Next.js · TypeScript · PostgreSQL · Docker</div>
+    <div class="pmeta">Python · FastAPI · Pydantic · Next.js · TypeScript · Model Context Protocol (MCP) · OpenAI / Claude · Verilog · cocotb · Docker · GitHub Actions</div>
     <ul>
-      <li>Built a full-stack log analysis platform, grounded in NXP RTL-validation experience, that parses RTL and TLM simulation logs into structured Pydantic transaction records via a FastAPI REST API, visualized on a Next.js dashboard.</li>
-      <li>Engineered a deterministic trace alignment engine matching RTL/TLM transactions by ID, address, and protocol state, detecting 7 mismatch categories: data values, timing abstractions, state transitions, interrupt flags, register configuration, and missing/extra transactions.</li>
-      <li>Implemented first-divergence localization, pinpointing the exact transaction and timestamp where RTL and model behavior diverge — reducing root-cause search from thousands of log lines to a single event, mirroring root-cause isolation workflows used in functional validation.</li>
-      <li>Integrated an LLM explanation layer that consumes structured mismatch diffs and protocol state context to produce grounded, evidence-cited debug reports with specific addresses, timestamps, and recommended checks — keeping comparison logic deterministic and hallucination-free.</li>
-      <li>Designed a synthetic log generation framework modeling a realistic protocol with 6 controllable bug-injection types, enabling ground-truth evaluation of detection accuracy.</li>
-      <li>Achieved 94% mismatch detection accuracy and 90% first-divergence localization accuracy across 50 synthetic regression scenarios; reached a working full-stack state backed by 37 passing tests.</li>
+      <li>Built TraceLens, an AI-assisted debugger for hardware validation, grounded in my NXP RTL-validation work. When a chip design's RTL simulation and its SystemC/TLM reference model disagree, it compares the two simulation logs, finds every mismatch and the first point where they diverge, and has an LLM agent propose the root cause, which is then checked in code and reviewed by an engineer before it is reported. It can also triage a whole failing regression run by grouping tests that share the same bug. Shipped as a FastAPI backend, a Next.js dashboard and an MCP server, packaged with Docker Compose.</li>
+      <li>Engineered a deterministic analysis engine that does the actual debugging: a parser turns RTL and TLM logs into typed Pydantic transaction records, an aligner pairs them by transaction ID (falling back to event type and address when IDs drift), a detector flags 7 mismatch types (address, data, state, timing, missing, extra and ordering), and a localizer reports the earliest divergence. A library of deterministic root-cause checks confirms 5 real bug mechanisms (constant time shift, byte swap, stale register read, skipped FSM state, dropped response after an error) and returns the evidence lines it relied on.</li>
+      <li>Exposed the engine as 13 read-only tools on a Model Context Protocol (MCP) server built with the official MCP Python SDK, so Claude Desktop, Claude Code or any MCP client can debug traces directly. On top of it, built an investigator agent that works through a real MCP client with a budget of 8 tool calls and submits up to 3 ranked root-cause hypotheses, each with its mechanism, root transaction, the check that tests it, cited RTL/TLM log lines and a confidence. The LLM sits behind a provider interface, switchable between OpenAI and Claude, and every cited log line is checked against the real logs so invented evidence is flagged.</li>
+      <li>Designed a "the agent proposes, code decides" verification layer: a verifier with no LLM runs the matching deterministic check for every hypothesis, corrects the root transaction if needed, ranks verified answers first and marks anything it cannot check for a human. If a check fails, the agent retries once with the verifier's feedback. A report writer produces a Markdown triage report, and in the Next.js dashboard an engineer accepts, edits or rejects the result next to a side-by-side RTL/TLM trace view, with every verdict saved as a label to grow the evaluation set.</li>
+      <li>Built a batch supervisor for nightly regressions, where hundreds of failing tests often share a few real bugs: it pre-groups tests by mismatch fingerprint, runs the agent on one representative per group, then confirms every other member in code by re-running the representative's verified checks, with a guard so a test carrying an extra bug is not folded into the cluster. Unconfirmed tests get their own agent run or go to a human, and a dashboard view shows the clusters for a whole run.</li>
+      <li>Validated on real hardware traces, not just synthetic logs: wrote a Verilog packet-filter peripheral (register file, FSM with config-dependent latency, CRC error responses), a cocotb testbench simulated with Icarus Verilog, and a loosely timed Python reference model with 5 switchable model bugs. The real traces exposed a false ordering alarm on a clean run that synthetic data never showed, which led to a detector fix. GitHub Actions CI runs 152 offline tests, re-simulates the RTL and checks the committed traces byte for byte, builds the frontend and smoke-tests the Docker stack.</li>
+      <li>Built an evaluation harness with 400 labelled scenarios per timing profile (7 injected mismatch types plus clean runs) and 300 root-cause mechanism scenarios. The engine scores 100% detection and first-divergence localization on exact timestamps, and the benchmark showed why an agent is needed: once random 0–150 ns delay is added to TLM timestamps, the first divergence no longer points at the bug (14.3% type accuracy), while the deterministic checks still confirm the right mechanism 99.7% of the time with zero false confirmations.</li>
+      <li>Measured the agent pipeline under that same timing noise using a scripted rule-based policy (real-LLM benchmark not yet run): the verifier cut confidently wrong answers from 86% to 0%, sending the uncertain 76% to a human instead. On a 60-test synthetic regression the supervisor matched the accuracy of triaging every test (100% exact, 95% with jitter) while using only 0.12–0.17 agent runs per test, 6–8x fewer. On the real RTL traces, all 5 injected bugs, a combined two-bug case and the clean run were verified correctly, and a 24-test regression was clustered into its 7 true groups at 100% label accuracy with 6 agent runs.</li>
     </ul>
     <div class="tags">
-      <span class="tag-chip">fastapi</span><span class="tag-chip">next.js</span><span class="tag-chip">postgresql</span>
-      <span class="tag-chip">llm-grounded debugging</span><span class="tag-chip">docker</span>
+      <span class="tag-chip">ai agents</span><span class="tag-chip">mcp</span><span class="tag-chip">verification in code</span>
+      <span class="tag-chip">human-in-the-loop</span><span class="tag-chip">cocotb</span><span class="tag-chip">fastapi</span><span class="tag-chip">next.js</span><span class="tag-chip">docker</span><span class="tag-chip">ci/cd</span>
     </div>
   </div>
 
